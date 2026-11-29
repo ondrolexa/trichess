@@ -608,14 +608,10 @@ class iinfos {
         this.pieces_value = idata.pieces_value;
         this.eliminations = idata.eliminations;
 
-        let last_move = B.slog.substring((B.slog_pointer - 1) * 4, B.slog_pointer * 4);
-        let a = last_move.substring(0, 1)
-        if (a === 's' || a === 'S') {
-            last_move = ""
-        } else {
-            last_move = last_move.substring(0, 2) + "-" + last_move.substring(2, 2)
-        }
-        this.panel[3].lines[4].set_text("Move: " + B.move_number_org.toString() + "/" + B.move_number.toString() + "  " + last_move)//+"-"+cursor_coor
+        const last_move = B.slog.substring((B.slog_pointer - 1) * 4, B.slog_pointer * 4);
+        const last_move_formatted = `${last_move.slice(0, 2)}\u2023${last_move.slice(2)}`;
+
+        this.panel[3].lines[4].set_text("Move:  " + B.move_number_org.toString() + "/" + B.move_number.toString() + "  " + last_move_formatted);
         if (B.gid_new >= 0) {
             this.panel[3].lines[3].set_text("Cursor: " + B.hexs[B.gid_new].code)
         }
@@ -1570,7 +1566,6 @@ function button_control() {
 
 function button_dis_all() {
     document.getElementById("b_ok").disabled = true;
-    document.getElementById("b_ch").disabled = true;
     document.getElementById("b_dr").disabled = true;
     document.getElementById("b_rs").disabled = true;
     document.getElementById("b_rf").disabled = true;
@@ -1858,6 +1853,36 @@ async function Click_Rotate() {
     }
 }
 
+async function Click_Fullscreen() {
+    try {
+        if (!document.fullscreenElement) {
+            if (document.documentElement.requestFullscreen) {
+                await document.documentElement.requestFullscreen();
+            } else if (document.documentElement.webkitRequestFullscreen) {
+                await document.documentElement.webkitRequestFullscreen();
+            }
+        } else {
+            if (document.exitFullscreen) {
+                await document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+                await document.webkitExitFullscreen();
+            }
+        }
+    } catch (err) {
+        console.error("Click_Fullscreen error:", err);
+    }
+}
+
+function updateFullscreenLabel() {
+    const label = document.querySelector("#b_ch .fs-label");
+    if (!label) return;
+    const isFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    label.textContent = isFullscreen ? "Norm.-view" : "Full-screen";
+}
+
+document.addEventListener("fullscreenchange", updateFullscreenLabel); // todo move
+document.addEventListener("webkitfullscreenchange", updateFullscreenLabel);
+
 function getMousePosition(e, canvas) {
     return {
         x: (((e.offsetX ?? 0) * canvas.width) / (canvas.clientWidth || 1)) | 0,
@@ -1911,20 +1936,6 @@ async function Click_Board(event) {
     }
 }
 
-function enterFullscreenLandscape() {
-    const isLandscape = window.innerWidth > window.innerHeight;
-    if (!isLandscape) {
-        if (document.fullscreenElement) {
-            document.exitFullscreen().catch(() => {
-            });
-        }
-        return;
-    }
-    if (document.fullscreenEnabled && !document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {
-        });
-    }
-}
 
 function resizee_init() {
     if (window.innerWidth > window.innerHeight) {
@@ -1936,7 +1947,7 @@ function resizee_init() {
         boardYoffset = 8;
         piece_size = 15;
         mame_size = "150px";
-        info_size = "100px"; //r.toString()+"px";
+        info_size = "99px"; //r.toString()+"px";
 
     } else {
         canvas0.width = 2160;
@@ -1947,7 +1958,7 @@ function resizee_init() {
         boardYoffset = 380;
         piece_size = 12;
         mame_size = "130px";
-        info_size = "100px"; //r.toString()+"px";
+        info_size = "99px"; //r.toString()+"px";
     }
     canW = canvas0.width;
     canH = canvas0.height;
@@ -1960,9 +1971,6 @@ function resizee_init() {
 function resizee_refresh() {// TODO semafor
     resizee_init()
     B.init_xy();
-    if (isMobile()) {
-        enterFullscreenLandscape();
-    }
     let slog = B.slog.substring(0, B.slog_pointer * 4);
     F.fetchPOST(
         url + "/api/v1/game/info",

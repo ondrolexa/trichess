@@ -14,6 +14,12 @@
     box-sizing: border-box;
 }
 
+/* Keep "Full-screen" on a single line */
+#b_ch,
+#b_ch .fs-label {
+    white-space: nowrap;
+}
+
 /* Landscape mode layout */
 @media (orientation: landscape) and (min-width: 550px) {
     /* Side-by-side split layout: button panel (12%) + canvas (88%) */
@@ -40,7 +46,13 @@
         /*transform: scale(1);*/
         transform-origin: top center;
     }
+
+    #b_ch .fs-label {
+        display: inline-block;
+        
+    }
 }
+
 
 /* Portrait mode layout */
 @media (orientation: portrait) and (min-width: 250px) {
@@ -106,4 +118,9 @@
 .disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+.short-arrow {
+    display: inline-block;
+    transform: scaleX(0.7) translateY(-0.06em); /* 70% width, centered vertically */
 }
