@@ -49,7 +49,7 @@
 
     #b_ch .fs-label {
         display: inline-block;
-        
+
     }
 }
 
@@ -123,4 +123,19 @@
 .short-arrow {
     display: inline-block;
     transform: scaleX(0.7) translateY(-0.06em); /* 70% width, centered vertically */
+}
+
+/* Center navigation arrows vertically and horizontally */
+#b_bw,
+#b_fw {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+#b_bw .nav-arrow,
+#b_fw .nav-arrow {
+    display: block;
+    line-height: 1;
 }
