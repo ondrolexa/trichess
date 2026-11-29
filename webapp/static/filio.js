@@ -1853,20 +1853,47 @@ async function Click_Rotate() {
     }
 }
 
+let cssFullscreenActive = false;
+
+function isNativeFullscreenSupported() {
+    return Boolean(
+        document.fullscreenEnabled || document.webkitFullscreenEnabled
+    );
+}
+
+function isFullscreenActive() {
+    if (isNativeFullscreenSupported()) {
+        return Boolean(
+            document.fullscreenElement || document.webkitFullscreenElement
+        );
+    }
+    return cssFullscreenActive;
+}
+
 async function Click_Fullscreen() {
     try {
-        if (!document.fullscreenElement) {
-            if (document.documentElement.requestFullscreen) {
-                await document.documentElement.requestFullscreen();
-            } else if (document.documentElement.webkitRequestFullscreen) {
-                await document.documentElement.webkitRequestFullscreen();
+        if (isNativeFullscreenSupported()) {
+            const fsElement =
+                document.fullscreenElement || document.webkitFullscreenElement;
+            if (!fsElement) {
+                if (document.documentElement.requestFullscreen) {
+                    await document.documentElement.requestFullscreen();
+                } else if (document.documentElement.webkitRequestFullscreen) {
+                    await document.documentElement.webkitRequestFullscreen();
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    await document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
+                    await document.webkitExitFullscreen();
+                }
             }
         } else {
-            if (document.exitFullscreen) {
-                await document.exitFullscreen();
-            } else if (document.webkitExitFullscreen) {
-                await document.webkitExitFullscreen();
-            }
+            // iPhone fallback: expand #main over the viewport and hide page chrome
+            cssFullscreenActive = !cssFullscreenActive;
+            document.body.classList.toggle("css-fullscreen", cssFullscreenActive);
+            updateFullscreenLabel();
+            resizee_refresh();
         }
     } catch (err) {
         console.error("Click_Fullscreen error:", err);
@@ -1876,17 +1903,25 @@ async function Click_Fullscreen() {
 function updateFullscreenLabel() {
     const label = document.querySelector("#b_ch .fs-label");
     if (!label) return;
-    const isFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-    label.textContent = isFullscreen ? "Norm.-view" : "Full-screen";
+    label.textContent = isFullscreenActive() ? "Norm.-view" : "Full-screen";
 }
 
-document.addEventListener("fullscreenchange", updateFullscreenLabel); // todo move
-document.addEventListener("webkitfullscreenchange", updateFullscreenLabel);
+document.addEventListener("fullscreenchange", () => {
+    updateFullscreenLabel();
+    resizee_refresh();
+});
+document.addEventListener("webkitfullscreenchange", () => {
+    updateFullscreenLabel();
+    resizee_refresh();
+});
 
 function getMousePosition(e, canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / (rect.width || 1);
+    const scaleY = canvas.height / (rect.height || 1);
     return {
-        x: (((e.offsetX ?? 0) * canvas.width) / (canvas.clientWidth || 1)) | 0,
-        y: (((e.offsetY ?? 0) * canvas.height) / (canvas.clientHeight || 1)) | 0
+        x: ((e.clientX - rect.left) * scaleX) | 0,
+        y: ((e.clientY - rect.top) * scaleY) | 0
     };
 }
 
@@ -1963,8 +1998,10 @@ function resizee_init() {
     canW = canvas0.width;
     canH = canvas0.height;
     if (isMobile()) {
-        document.getElementById("baseFooter").classList.remove("footer");
-        window.scrollTo({top: 50, behavior: "smooth",});
+        document.getElementById("baseFooter")?.classList.remove("footer");
+        if (!cssFullscreenActive) {
+            window.scrollTo({top: 50, behavior: "smooth"});
+        }
     }
 }
 
@@ -1990,14 +2027,27 @@ B.init();
 B.draw_tile();
 Step_1_settoken();
 
-window.addEventListener('orientationchange', function () {
-    // After orientationchange, add a one-time resize event
-    var afterOrientationChange = function () {
-        resizee_refresh()
-        window.removeEventListener('resize', afterOrientationChange); //todo review
-    };
-    window.addEventListener('resize', afterOrientationChange);
-});
+//window.addEventListener('orientationchange', function () {
+//    // After orientationchange, add a one-time resize event
+//    var afterOrientationChange = function () {
+//        resizee_refresh()
+//        window.removeEventListener('resize', afterOrientationChange); //todo review
+//    };
+//    window.addEventListener('resize', afterOrientationChange);
+//});
+
+let resizeDebounceTimer = null;
+
+function handleViewportResize() {
+    clearTimeout(resizeDebounceTimer);
+    resizeDebounceTimer = setTimeout(() => {
+        resizee_refresh();
+    }, 150);
+}
+
+window.addEventListener("orientationchange", handleViewportResize);
+window.matchMedia("(orientation: portrait)").addEventListener("change", handleViewportResize);
+
 
 const boardEvents = new EventSource(
     `${SSE_URL || url}/api/v1/manager/board/events?id=${ID}&jwt=${encodeURIComponent(TOKEN.replace(/^Bearer\s+/, ""))}`,

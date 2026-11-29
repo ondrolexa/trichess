@@ -14,7 +14,16 @@
     box-sizing: border-box;
 }
 
-/* Keep "Full-screen" on a single line */
+/* Disable iOS double-tap zoom, tap delay, and long-press callout on canvas and buttons */
+#canvas,
+.divbutt button {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* Keep "Full-screen" / "Norm.-view" on a single line */
 #b_ch,
 #b_ch .fs-label {
     white-space: nowrap;
@@ -32,27 +41,26 @@
         /* Force 4320:2180 aspect ratio */
         aspect-ratio: 4320 / 2180;
         height: auto; /* Height calculates automatically based on width and aspect-ratio */
-        max-height: 100vh; /* Prevents overflow off the bottom of screen */
+        max-height: 100vh; /* Fallback for older browsers */
+        max-height: 100dvh; /* Accurate visible height on iPhone Safari */
         object-fit: contain;
     }
 
-    /* Viewport-relative height for desktop buttons */
+    /* Viewport-relative height for desktop and mobile landscape buttons */
     .btnbig,
     .btnwid {
         height: 10vh !important;
+        height: 10dvh !important;
     }
 
     .divmain {
-        /*transform: scale(1);*/
         transform-origin: top center;
     }
 
     #b_ch .fs-label {
         display: inline-block;
-
     }
 }
-
 
 /* Portrait mode layout */
 @media (orientation: portrait) and (min-width: 250px) {
@@ -120,11 +128,6 @@
     cursor: not-allowed;
 }
 
-.short-arrow {
-    display: inline-block;
-    transform: scaleX(0.7) translateY(-0.06em); /* 70% width, centered vertically */
-}
-
 /* Center navigation arrows vertically and horizontally */
 #b_bw,
 #b_fw {
@@ -138,4 +141,30 @@
 #b_fw .nav-arrow {
     display: block;
     line-height: 1;
+}
+
+/* iPhone / iOS CSS-expanded fullscreen fallback */
+body.css-fullscreen {
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+}
+
+body.css-fullscreen header,
+body.css-fullscreen nav,
+body.css-fullscreen footer,
+body.css-fullscreen #baseFooter {
+    display: none !important;
+}
+
+body.css-fullscreen #main {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    box-sizing: border-box;
+    z-index: 1040;
+    background-color: inherit;
+    overflow-y: auto;
 }
