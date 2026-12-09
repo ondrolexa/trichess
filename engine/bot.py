@@ -26,6 +26,8 @@ from engine.search import (
 # spot: at depth 1 or 2, a move that hangs a piece to that second opponent
 # looks completely safe, since that opponent's turn is never simulated at all.
 MIN_SOUND_DEPTH = 3
+# Share of the time budget the root near-tie test of safe_root() may spend.
+TIE_BUDGET_SHARE = 0.25
 
 # Iterative deepening never goes past this, whatever the time budget.
 MAX_DEPTH = 12
@@ -130,7 +132,8 @@ def choose_move(
     # deepening deadline has just passed. It probes a handful of root moves at
     # the last completed depth, so the overrun is small and bounded.
     search.deadline = None
-    best = search.safe_root() or best
+    tie_budget = None if time_limit is None else time_limit * TIE_BUDGET_SHARE
+    best = search.safe_root(tie_budget) or best
     i, to, promo, victim, label, _ = best
     tgid = ga.pos2gid[Pos(*CELLS[to])]
     move = {"tgid": tgid, "kind": "attack" if victim else "safe", "promotion": promo}

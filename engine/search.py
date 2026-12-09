@@ -232,6 +232,16 @@ FUTILITY_MARGIN = 2.5
 
 FUTILITY_MIN_MOVERS = 4
 
+# Root tie handling (Search.safe_root). Non-best root moves of search_root()
+# only carry fail-low bounds (alpha has already been raised), so a gap smaller
+# than TIE_MARGIN between them and the best move says nothing. The TIE_TOP
+# runners-up within TIE_MARGIN are tested with a null window at
+# best - TIE_MARGIN; when no root move is materially safe, the least-losing
+# one of the real near-ties is preferred over the best move. bot.choose_move
+# gives that test TIE_BUDGET_SHARE of its time budget.
+TIE_MARGIN = 0.5
+TIE_TOP = 3
+
 
 def _init_check_tables():
     # att_mask[x][c]: slider types (1 << kind) that, standing on c, could
@@ -1001,16 +1011,43 @@ class Search:
                 return label
         return None
 
-    def safe_root(self):
+    def _refine_ties(self, ordered: list) -> list:
+        """The runners-up that really are within TIE_MARGIN of the best root
+        move. search_root() only leaves fail-low bounds on them, so each of
+        the top TIE_TOP candidates is tested with a null window just below
+        ``best - TIE_MARGIN`` (cheap: nothing has to be scored exactly). A
+        move that reaches it is returned with that lower-bound score, and
+        replaces its bound in root_scores. On a Timeout the ties found so far
+        are returned."""
+        threshold = ordered[0][5] - TIE_MARGIN
+        ties = []
+        try:
+            for k, m in enumerate(ordered[1 : 1 + TIE_TOP], 1):
+                if m[5] < threshold:
+                    break
+                i, to, promo, victim, label, _ = m
+                label = self._probe(m, self.last_depth, threshold)
+                if label is not None:
+                    tie = (i, to, promo, victim, label, threshold)
+                    self.root_scores[self.root_scores.index(m)] = tie
+                    ties.append(tie)
+        except Timeout:
+            pass
+        return ties
+
+    def safe_root(self, tie_budget: float | None = None):
         """Best root move of the last completed iteration with the
         material-safety veto applied.
 
         If the best move loses material to the next opponent's immediate
         reply, prefer a safe move when its score plus the material saved is
         at least the best score: ``safe_score + material_saved >= best``.
-        A genuine sacrifice, a forced win/loss, or a position where every
-        move loses material keeps the original choice. A Timeout while
-        probing (only possible when a deadline is set) also keeps it.
+        A genuine sacrifice or a forced win/loss keeps the original choice.
+        When every move loses material, the runners-up within TIE_MARGIN are
+        first tested with a null window (_refine_ties) and the one that
+        loses the least among the real near-ties wins; *tie_budget* seconds
+        cap that test. A Timeout while
+        probing (only possible when a deadline is set) keeps the best move.
         """
         if not self.root_scores:
             return None
@@ -1022,9 +1059,22 @@ class Search:
         best_loss = pos.see_loss_after(best[0], best[1], best[4])
         if best_loss >= 0:
             return best
+        # The tie test may use up *tie_budget* seconds (None: unbounded); the
+        # veto probes below run without a deadline, as before.
+        if tie_budget is not None:
+            self.deadline = time.monotonic() + tie_budget
+        try:
+            ties = self._refine_ties(ordered)
+        finally:
+            self.deadline = None
         safe = [m for m in ordered if pos.see_loss_after(m[0], m[1], m[4]) >= 0]
         if not safe:
-            return best
+            # Every move loses material: among the genuine near-ties of the
+            # best move, give up the least.
+            return max(
+                [best] + ties,
+                key=lambda m: (pos.see_loss_after(m[0], m[1], m[4]), m[5]),
+            )
         # best_loss is negative; subtracting it adds the material saved.
         threshold = best[5] + best_loss
         try:

@@ -15,7 +15,16 @@ from engine import search as search_module
 from engine.eval import evaluate_for_pid
 from engine.gameapi import get_game
 from engine.pieces import Pos
-from engine.search import CASTLING_ROOK, CELLS, INDEX, N, Position, Search
+from engine.search import (
+    CASTLING_ROOK,
+    CELLS,
+    INDEX,
+    TIE_MARGIN,
+    N,
+    Position,
+    Search,
+    Timeout,
+)
 
 
 def _old_moves(ga):
@@ -301,3 +310,53 @@ def test_tt_search_matches_a_cold_search_across_iterations():
         best = warm.search_root(d, first=best[:4] if best else None)
     cold = Search(Position.from_game(get_game(0, REFERENCE[1][1]))).search_root(3)
     assert best[5] == cold[5]
+
+
+def _stub_root(monkeypatch, exact_offset):
+    """A searched root whose see_loss_after / full-window scores are faked:
+    every move loses material, the best one the most. Runners-up carry
+    fail-low bounds equal to the best score and re-search to
+    best + exact_offset."""
+    pos = Position.from_game(get_game(0, HANGING_ROOK_SLOG))
+    search = Search(pos)
+    search.search_root(1)
+    ordered = sorted(search.root_scores, key=lambda m: m[5], reverse=True)
+    top = ordered[0]
+    search.root_scores = [top] + [m[:5] + (top[5],) for m in ordered[1:]]
+    monkeypatch.setattr(
+        Position,
+        "see_loss_after",
+        lambda self, i, to, label: -5 if (i, to) == (top[0], top[1]) else -1,
+    )
+    monkeypatch.setattr(search, "minimax", lambda *a: top[5] + exact_offset)
+    return search, top, len(ordered)
+
+
+def test_safe_root_prefers_least_loss_among_real_near_ties(monkeypatch):
+    search, top, _ = _stub_root(monkeypatch, -0.1)
+    chosen = search.safe_root()
+    assert (chosen[0], chosen[1]) != (top[0], top[1])
+    assert chosen[5] == top[5] - TIE_MARGIN  # null-window lower bound
+
+
+def test_safe_root_keeps_best_when_runners_up_are_really_worse(monkeypatch):
+    search, top, _ = _stub_root(monkeypatch, -3.0)
+    before = list(search.root_scores)
+    assert search.safe_root() == top
+    assert search.root_scores == before
+
+
+def test_safe_root_tie_test_runs_under_its_budget_and_survives_a_timeout(
+    monkeypatch,
+):
+    search, top, _ = _stub_root(monkeypatch, -0.1)
+    seen = []
+
+    def minimax(*a):
+        seen.append(search.deadline)
+        raise Timeout
+
+    monkeypatch.setattr(search, "minimax", minimax)
+    assert search.safe_root(tie_budget=5.0) == top
+    assert seen and seen[0] is not None  # deadline active during the tie test
+    assert search.deadline is None  # and cleared again afterwards
