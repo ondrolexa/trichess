@@ -5,6 +5,7 @@ import logging
 import os
 import subprocess
 from datetime import timedelta
+from datetime import date
 from pathlib import Path
 
 import click
@@ -24,6 +25,7 @@ from webapp.models import (
     utcnow_naive,
 )
 from webapp.ratings import rebuild_ratings
+import sqlalchemy as sa
 
 logger = logging.getLogger(__name__)
 
@@ -329,3 +331,50 @@ def bot_sweep_command():
                 exc_info=True,
             )
     click.echo(f"Swept {len(board_ids)} active game(s), finalized {finalized}")
+
+
+def _add_months(d: date, months: int) -> date:
+    month_idx = (d.month - 1) + months
+    year = d.year + month_idx // 12
+    month = (month_idx % 12) + 1
+    return date(year, month, 1)
+
+
+def maintain_log_partitions(
+    keep_hist: int = 6, months_ahead: int = 1, ref_date: date | None = None
+):
+    """Ensure current (+ future) monthly partitions exist for `log` and drop
+    older ones beyond `keep_hist`."""
+    base = (ref_date or utcnow_naive().date()).replace(day=1)
+    for offset in range(months_ahead + 1):
+        target = _add_months(base, offset)
+        db.session.execute(
+            sa.text(
+                "SELECT public.maintain_monthly_partitions(:table_name, :target_date, :keep_hist)"
+            ),
+            {"table_name": "log", "target_date": target, "keep_hist": keep_hist},
+        )
+    db.session.commit()
+
+
+@app.cli.command("maintain-log-partitions")
+@click.option(
+    "--keep-hist",
+    default=6,
+    show_default=True,
+    type=int,
+    help="Maximum number of monthly log partitions to keep.",
+)
+@click.option(
+    "--months-ahead",
+    default=1,
+    show_default=True,
+    type=int,
+    help="How many future monthly partitions to pre-create.",
+)
+def maintain_log_partitions_command(keep_hist, months_ahead):
+    """Create upcoming monthly partitions for `log` and drop old ones."""
+    maintain_log_partitions(keep_hist=keep_hist, months_ahead=months_ahead)
+    click.echo(
+        f"Maintained log partitions (months_ahead={months_ahead}, keep_hist={keep_hist})"
+    )

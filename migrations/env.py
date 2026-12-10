@@ -5,6 +5,7 @@ from flask import current_app
 
 from alembic import context
 
+import re
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
@@ -14,6 +15,12 @@ config = context.config
 fileConfig(config.config_file_name)
 logger = logging.getLogger('alembic.env')
 
+_PARTITION_RE = re.compile(r"^log_prt(?:_default|\d{6})$")
+
+def include_name(name, type_, parent_names):
+    if type_ == "table" and name and _PARTITION_RE.match(name):
+        return False
+    return True
 
 def get_engine():
     try:
@@ -100,6 +107,7 @@ def run_migrations_online():
         context.configure(
             connection=connection,
             target_metadata=get_metadata(),
+            include_name=include_name,
             **conf_args
         )
 

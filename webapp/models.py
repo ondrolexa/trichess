@@ -209,15 +209,23 @@ class RatingHistory(db.Model):  # ty: ignore
 
 class Log(db.Model):
     __tablename__ = "log"
-    __table_args__ = (db.Index("ix_log_level_created", "level", "created_at"),)
+    __table_args__ = (
+        db.Index("ix_log_level_created", "level", "created_at"),
+        {"postgresql_partition_by": "RANGE (created_at)"},
+    )
 
-    id = db.Column(db.Integer, primary_key=True)
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     level = db.Column(db.String(16), nullable=False)
     message = db.Column(db.Text, nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
     board_id = db.Column(db.Integer, db.ForeignKey("triboard.id"), nullable=True)
     module = db.Column(db.String(64))
-    created_at = db.Column(db.DateTime, server_default=db.func.now())
+    created_at = db.Column(
+        db.DateTime,
+        primary_key=True,
+        nullable=False,
+        server_default=db.func.now(),
+    )
 
     user = db.relationship("User", backref="logs", lazy="select")
     board = db.relationship("TriBoard", backref="logs", lazy="select")
