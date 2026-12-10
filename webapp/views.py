@@ -28,6 +28,7 @@ from flask_jwt_extended import (
 )
 from flask_login import current_user, login_required, login_user, logout_user
 from markupsafe import Markup
+from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from engine import slog_summary
@@ -788,7 +789,13 @@ _DUMMY_HASH = generate_password_hash(secrets.token_hex(16))
 
 def _login_name():
     """Rate-limit key for guessing one account's password from many IPs."""
-    return "login:" + (request.form.get("username") or "").lower()
+    try:
+        name = request.form.get("username") or ""
+    except HTTPException:
+        # An oversized or broken body. Raised from here, Flask-Limiter would
+        # take it for a storage outage; the view still rejects the request.
+        name = ""
+    return "login:" + name.lower()
 
 
 @app.route("/login", methods=["GET", "POST"])

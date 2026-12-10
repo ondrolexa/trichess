@@ -9,7 +9,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from tests.test_webapp import _create_user, _login, _login_as_admin, _seated_board
 from webapp import email as email_module
-from webapp.main import db
+from webapp.main import db, limiter
 from webapp.models import Log, TriBoard, User
 
 
@@ -122,6 +122,11 @@ class TestRateLimits:
 
     def test_page_views_not_limited(self, app, client):
         assert all(client.get("/login").status_code == 200 for _ in range(15))
+
+    def test_oversized_login_does_not_trip_the_storage_fallback(self, app, client):
+        resp = client.post("/login", data={"username": "a", "password": "x" * 70_000})
+        assert resp.status_code == 413
+        assert not limiter._storage_dead
 
 
 class TestBehindProxy:

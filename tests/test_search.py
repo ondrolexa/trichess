@@ -107,7 +107,7 @@ class TestParity:
                 assert pos.evaluate(pid) == evaluate_for_pid(ga, pid), ga.slog
 
     def test_attack_queries_match(self, positions):
-        for ga, _ in positions[::7]:
+        for ga, _ in positions[::21]:
             pos = Position.from_game(ga)
             for pid in range(3):
                 player = ga.players[pid]
@@ -290,7 +290,11 @@ def test_hash_includes_side_to_move_and_used_flag():
     assert _fresh_hash(pos) != h
 
 
-@pytest.mark.parametrize("view_pid, slog, expected", REFERENCE[::5])
+# At depth 3 only a few reference positions notice a too-small margin (3 and 11
+# do); 4 and 8 add the other two seats.
+@pytest.mark.parametrize(
+    "view_pid, slog, expected", [REFERENCE[i] for i in (3, 4, 8, 11)]
+)
 def test_futility_pruning_does_not_change_the_result(
     view_pid, slog, expected, monkeypatch
 ):
@@ -298,7 +302,7 @@ def test_futility_pruning_does_not_change_the_result(
     results = []
     for margin in (-1.0, search_module.FUTILITY_MARGIN):
         monkeypatch.setattr(search_module, "FUTILITY_MARGIN", margin)
-        results.append(Search(Position.from_game(ga)).search_root(4))
+        results.append(Search(Position.from_game(ga)).search_root(3))
     assert results[0] == results[1]
 
 

@@ -1,6 +1,6 @@
 [project]
 name = "trichess"
-version = "0.5.7"
+version = "0.5.8"
 description = "A web application for 3-player chess on hexagonal board"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -35,9 +35,12 @@ dev = [
     "pytest>=9.1.1",
     "ruff>=0.17.0",
     "pre-commit>=4.6.2",
+    "pytest-xdist>=3.8.0",
 ]
 
 [tool.pytest.ini_options]
+# pytest-xdist, one worker per core; tests/conftest.py turns it off for PostgreSQL.
+addopts = "-n auto --dist worksteal"
 # pytest-asyncio: each async test and fixture gets its own event loop.
 asyncio_default_fixture_loop_scope = "function"
 

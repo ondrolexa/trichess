@@ -22,9 +22,23 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-jwt-secret-key-not-for-production-
 
 import fakeredis
 import pytest
+import werkzeug.security
 from rq import Queue
 
 from engine import Board, GameAPI, Player
+
+# Tests only: scrypt is deliberately slow and every app fixture hashes several
+# passwords. Changing the default (not the name) also reaches modules that
+# imported the function directly; check_password_hash reads the method from
+# the stored hash.
+werkzeug.security.generate_password_hash.__defaults__ = ("pbkdf2:sha256:1", 16)
+
+
+def pytest_xdist_auto_num_workers(config):
+    """Run in one process on PostgreSQL: parallel workers would share the test
+    database and drop each other's tables (so don't pass -n there either).
+    Each worker's SQLite :memory: database is its own."""
+    return 0 if os.environ.get("TEST_DATABASE_URL") else None
 
 
 @pytest.fixture(autouse=True)
