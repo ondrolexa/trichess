@@ -1091,7 +1091,8 @@ kBKA          a promotion: q1 'k' = 'K'+32, so (3,-6) -&gt; (3,-7) promoting to 
             into one minimising side. At least 3 plies (<code>MIN_SOUND_DEPTH</code>): one full round of the table,
             or the second opponent's replies are never seen and a piece hung to them looks safe.</li>
         </ol>
-        <p><strong>Iterative deepening</strong>: depths up to <code>BOT_DEPTH</code> always complete; deeper ones,
+        <p><strong>Iterative deepening</strong>: the search always goes depth 1, 2, 3, &hellip;, as the earlier passes'
+          move ordering makes the deeper ones much cheaper. Depths up to <code>BOT_DEPTH</code> always complete; deeper ones,
           up to <code>BOT_MAX_DEPTH</code>, only while <code>BOT_TIME_LIMIT</code> lasts. An iteration cut off by the
           deadline is discarded, one that can't finish in time is not started, and a forced win or loss stops the
           deepening. Each extra ply costs roughly &times;10 in a developed middlegame, so the default 2 s mostly ends

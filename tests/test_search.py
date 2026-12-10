@@ -164,7 +164,9 @@ REFERENCE = [
     (
         2,
         "BNDLBGINNEJGFOINGCGDOGELCOELDEHINBMCFNGMHINIJGGDINKKEEGDODENDOENNINHOHLKGOMCNHIH",
-        "OCMF",
+        # Lost by force at depth 3 whatever is played, so move order decides: the
+        # old search picked OCMF, deepening tries the depth-2 best (OENE) first.
+        "OENE",
     ),
     (
         2,

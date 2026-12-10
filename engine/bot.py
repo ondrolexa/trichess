@@ -101,11 +101,13 @@ def choose_move(
     """Pick a move for the player on move: ``(from_gid, move, promotion)``.
 
     *move* has the shape of GameAPI.valid_moves() entries; gids are in
-    *ga*'s view. Without *time_limit* this is a single *depth* search.
-    With it, iterative deepening: depths up to *depth* always complete (so
-    MIN_SOUND_DEPTH's soundness holds however slow the machine), deeper
-    ones up to *max_depth* only while *time_limit* seconds last, and an
-    iteration cut off by the deadline is thrown away.
+    *ga*'s view. The search always deepens iteratively from depth 1, because
+    the earlier iterations' move ordering makes the deep ones several times
+    cheaper. Without *time_limit* it stops at *depth*. With it, depths up to
+    *depth* still always complete (so MIN_SOUND_DEPTH's soundness holds
+    however slow the machine), deeper ones up to *max_depth* only while
+    *time_limit* seconds last, and an iteration cut off by the deadline is
+    thrown away.
     """
     if ga.voting.needed():
         # Piece moves are no-ops while a vote is pending (see
@@ -122,10 +124,7 @@ def choose_move(
                 return opening
 
     search = Search(Position.from_game(ga))
-    if time_limit is None:
-        best = search.search_root(depth)
-    else:
-        best = _iterative_deepening(search, depth, time_limit, max_depth)
+    best = _iterative_deepening(search, depth, time_limit, max_depth)
     if best is None:
         return None
     # The safety veto is part of choosing the move: let it finish even if the
@@ -140,15 +139,20 @@ def choose_move(
     return ga.pos2gid[Pos(*CELLS[i])], move, label
 
 
-def _iterative_deepening(search: Search, depth: int, time_limit: float, max_depth):
+def _iterative_deepening(
+    search: Search, depth: int, time_limit: float | None, max_depth: int
+):
     """Search depth 1, 2, ... reusing the history table and putting the
     previous iteration's best move first, which is what makes the deeper
-    iterations affordable."""
-    start = time.monotonic()
-    deadline = start + time_limit
+    iterations affordable. Without *time_limit* it stops at *depth*."""
+    deadline = None
+    last = depth
+    if time_limit is not None:
+        deadline = time.monotonic() + time_limit
+        last = max(depth, max_depth)
     best = None
     durations = []
-    for d in range(1, max(depth, max_depth) + 1):
+    for d in range(1, last + 1):
         search.deadline = deadline if d > depth else None
         t0 = time.monotonic()
         try:
@@ -159,7 +163,7 @@ def _iterative_deepening(search: Search, depth: int, time_limit: float, max_dept
         best = result
         if best is None or abs(best[5]) >= WIN_VALUE / 2:
             break  # no legal move, or a forced result: deeper can't change it
-        if d >= depth:
+        if deadline is not None and d >= depth:
             # Don't start an iteration that can't finish: an aborted one is
             # discarded, so its CPU time would be pure loss for the worker.
             growth = max(durations[-1] / durations[-2], 2.0) if d > 1 else 2.0

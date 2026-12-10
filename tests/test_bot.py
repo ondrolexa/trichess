@@ -170,6 +170,12 @@ class TestIterativeDeepening:
             "GH",
         )
 
+    def test_deepens_up_to_depth_without_time_limit(self, depths):
+        ga = get_game(0, HANGING_QUEEN_SLOG)
+        move = choose_move(ga, depth=3, max_depth=12)
+        TestChooseMove()._assert_legal(ga, move)
+        assert depths == [1, 2, 3]
+
     def test_deepens_while_time_lasts(self, depths):
         ga = get_game(0, HANGING_QUEEN_SLOG)
         move = choose_move(ga, time_limit=600, max_depth=4)
